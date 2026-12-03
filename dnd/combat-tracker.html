@@ -1,0 +1,1908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DM Combat Tracker - Initiative, HP &amp; Conditions</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --card-bg: #2a2a2a;
+            --text-color: #e0e0e0;
+            --border-color: #444;
+            --accent-color: #3498db;
+            --accent-hover: #2980b9;
+            --success-color: #2ecc71;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --purple-color: #b388ff;
+            --teal-color: #4dd0e1;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 1.5rem;
+            margin-top: 0;
+            margin-bottom: 5px;
+            color: #fff;
+        }
+
+        .subtitle {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #888;
+            margin-bottom: 22px;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1.4fr;
+            gap: 25px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .section-title {
+            font-size: 0.95rem;
+            font-weight: 600;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .section-title:first-child {
+            margin-top: 0;
+        }
+
+        .info-box, .loadouts-box {
+            background: #222;
+            padding: 12px;
+            border-radius: 8px;
+            margin-bottom: 12px;
+        }
+
+        .result-box {
+            background: #1e1e1e;
+            padding: 14px;
+            border-radius: 8px;
+            border: 2px solid var(--accent-color);
+            margin-bottom: 12px;
+        }
+
+        .turn-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .round-badge {
+            background: rgba(52, 152, 219, 0.15);
+            border: 1px solid var(--accent-color);
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+
+        .active-turn-display {
+            font-size: 0.9rem;
+            color: #aaa;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .active-turn-display strong {
+            color: #fff;
+        }
+
+        .turn-controls {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .secondary-controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.85rem;
+            padding: 8px 12px;
+            transition: transform 0.1s, opacity 0.2s, background-color 0.15s;
+            color: #fff;
+        }
+
+        .btn:hover { opacity: 0.9; }
+        .btn:active { transform: scale(0.98); }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+        .btn-primary { background: var(--accent-color); }
+        .btn-success { background: var(--success-color); }
+        .btn-warning { background: var(--warning-color); color: #111; }
+        .btn-danger { background: var(--danger-color); }
+        .btn-muted {
+            background: #333;
+            border: 1px solid var(--border-color);
+            color: #ccc;
+            font-size: 0.78rem;
+            padding: 6px 8px;
+        }
+        .btn-muted:hover { background: #444; color: #fff; opacity: 1; }
+
+        .preset-buttons {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+
+        .btn-preset {
+            background: #333;
+            border: 1px solid var(--border-color);
+            color: #ccc;
+            padding: 5px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            font-weight: bold;
+            flex: 1;
+        }
+
+        .btn-preset:hover { background: #444; color: #fff; }
+
+        .btn-preset.active {
+            background: var(--accent-color);
+            color: #fff;
+            border-color: var(--accent-color);
+        }
+
+        .btn-preset.active[data-type="monster"] {
+            background: var(--danger-color);
+            border-color: var(--danger-color);
+        }
+
+        .btn-preset.active[data-type="player"] {
+            background: var(--success-color);
+            border-color: var(--success-color);
+            color: #111;
+        }
+
+        .btn-preset.active[data-type="ally"] {
+            background: var(--warning-color);
+            border-color: var(--warning-color);
+            color: #111;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .form-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .form-field.full {
+            grid-column: 1 / -1;
+        }
+
+        .form-field label {
+            font-size: 0.75rem;
+            color: #aaa;
+            font-weight: 600;
+        }
+
+        .input-dark {
+            background: #1e1e1e;
+            border: 1px solid var(--border-color);
+            color: #fff;
+            padding: 6px 8px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            width: 100%;
+        }
+
+        .input-dark:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .checkbox-label {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            color: #ccc;
+        }
+
+        .checkbox-label input[type="checkbox"] {
+            cursor: pointer;
+        }
+
+        .form-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 8px 0 10px;
+        }
+
+        .loadout-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .loadout-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+
+        .loadout-chip {
+            background: #333;
+            border: 1px solid var(--border-color);
+            padding: 5px 9px;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            color: #ddd;
+            user-select: none;
+        }
+
+        .loadout-chip:hover {
+            background: #444;
+            color: #fff;
+            border-color: #666;
+        }
+
+        .loadout-chip .chip-meta {
+            color: #999;
+            font-size: 0.72rem;
+        }
+
+        .loadout-chip.party-chip {
+            border-left: 3px solid var(--success-color);
+        }
+
+        .loadout-chip .del-chip {
+            color: var(--danger-color);
+            font-weight: bold;
+            cursor: pointer;
+            padding: 0 2px;
+        }
+
+        .loadout-chip .del-chip:hover {
+            color: #ff6b5c;
+        }
+
+        .empty-hint {
+            color: #777;
+            font-size: 0.8rem;
+        }
+
+        /* Initiative List & Combatant Cards */
+        .list-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .combatant-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .combatant-card {
+            background: #222;
+            padding: 12px 14px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            border-left: 4px solid #666;
+            transition: border-color 0.15s, background-color 0.15s, opacity 0.15s;
+        }
+
+        .combatant-card.type-player {
+            border-left-color: var(--success-color);
+        }
+
+        .combatant-card.type-ally {
+            border-left-color: var(--warning-color);
+        }
+
+        .combatant-card.type-monster {
+            border-left-color: var(--danger-color);
+        }
+
+        .combatant-card.defeated {
+            opacity: 0.55;
+        }
+
+        .combatant-card.active-turn {
+            border-top-color: var(--accent-color);
+            border-right-color: var(--accent-color);
+            border-bottom-color: var(--accent-color);
+            border-left-width: 5px;
+            background: rgba(52, 152, 219, 0.12);
+            box-shadow: 0 0 0 1px rgba(52, 152, 219, 0.25);
+        }
+
+        .card-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .card-identity {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .init-input {
+            background: #181818;
+            border: 1px solid var(--border-color);
+            color: #fff;
+            width: 52px;
+            padding: 4px 5px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .init-input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .combatant-name {
+            font-weight: bold;
+            font-size: 1rem;
+            color: #fff;
+        }
+
+        .badge {
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-size: 0.72rem;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+        }
+
+        .badge-turn {
+            background: var(--accent-color);
+            color: #fff;
+        }
+
+        .badge-player {
+            background: rgba(46, 204, 113, 0.18);
+            color: #7ef2ad;
+            border: 1px solid rgba(46, 204, 113, 0.5);
+        }
+
+        .badge-monster {
+            background: rgba(231, 76, 60, 0.18);
+            color: #ff9c92;
+            border: 1px solid rgba(231, 76, 60, 0.5);
+        }
+
+        .badge-ally {
+            background: rgba(243, 156, 18, 0.18);
+            color: #ffd166;
+            border: 1px solid rgba(243, 156, 18, 0.5);
+        }
+
+        .badge-ac {
+            background: #2c2c2c;
+            color: #ccc;
+            border: 1px solid #555;
+        }
+
+        .badge-bloodied {
+            background: rgba(243, 156, 18, 0.2);
+            color: var(--warning-color);
+            border: 1px solid rgba(243, 156, 18, 0.5);
+        }
+
+        .badge-defeated {
+            background: rgba(231, 76, 60, 0.2);
+            color: var(--danger-color);
+            border: 1px solid rgba(231, 76, 60, 0.5);
+        }
+
+        .card-actions {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .icon-btn {
+            background: #2e2e2e;
+            border: 1px solid #444;
+            color: #bbb;
+            border-radius: 4px;
+            padding: 3px 7px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .icon-btn:hover {
+            background: #3d3d3d;
+            color: #fff;
+        }
+
+        .icon-btn.del:hover {
+            border-color: var(--danger-color);
+            color: var(--danger-color);
+        }
+
+        /* Health Bar & Monster HP Controls */
+        .hp-section {
+            margin-top: 10px;
+            padding-top: 9px;
+            border-top: 1px solid #333;
+        }
+
+        .hp-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+            flex-wrap: wrap;
+        }
+
+        .hp-readout {
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .temp-hp-badge {
+            background: rgba(52, 152, 219, 0.2);
+            color: #7cc4fa;
+            border: 1px solid var(--accent-color);
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+        }
+
+        .hp-bar-track {
+            width: 100%;
+            height: 8px;
+            background: #151515;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 8px;
+            border: 1px solid #333;
+        }
+
+        .hp-bar-fill {
+            height: 100%;
+            transition: width 0.2s ease, background-color 0.2s ease;
+        }
+
+        .hp-controls {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .hp-amt-input {
+            background: #181818;
+            border: 1px solid var(--border-color);
+            color: #fff;
+            width: 64px;
+            padding: 4px 6px;
+            border-radius: 4px;
+            font-size: 0.82rem;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .hp-amt-input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .hp-btn {
+            border: 1px solid transparent;
+            border-radius: 4px;
+            padding: 4px 8px;
+            font-size: 0.76rem;
+            font-weight: bold;
+            cursor: pointer;
+            color: #fff;
+        }
+
+        .hp-btn:active { transform: scale(0.97); }
+        .hp-btn-dmg { background: rgba(231, 76, 60, 0.25); border-color: var(--danger-color); color: #ff9c92; }
+        .hp-btn-dmg:hover { background: var(--danger-color); color: #fff; }
+        .hp-btn-half { background: rgba(243, 156, 18, 0.2); border-color: var(--warning-color); color: #ffd166; }
+        .hp-btn-half:hover { background: var(--warning-color); color: #111; }
+        .hp-btn-heal { background: rgba(46, 204, 113, 0.2); border-color: var(--success-color); color: #7ef2ad; }
+        .hp-btn-heal:hover { background: var(--success-color); color: #111; }
+        .hp-btn-temp { background: rgba(52, 152, 219, 0.2); border-color: var(--accent-color); color: #7cc4fa; }
+        .hp-btn-temp:hover { background: var(--accent-color); color: #fff; }
+
+        .hp-step {
+            background: #2f2f2f;
+            border: 1px solid #444;
+            color: #ccc;
+            border-radius: 4px;
+            padding: 4px 7px;
+            font-size: 0.74rem;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .hp-step:hover { background: #444; color: #fff; }
+
+        .conc-alert {
+            margin-top: 7px;
+            padding: 5px 8px;
+            border-radius: 5px;
+            background: rgba(243, 156, 18, 0.16);
+            border: 1px solid var(--warning-color);
+            color: #ffd166;
+            font-size: 0.78rem;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Status Effects / Conditions */
+        .conditions-section {
+            margin-top: 9px;
+            padding-top: 8px;
+            border-top: 1px solid #333;
+        }
+
+        .active-conditions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .cond-pill {
+            padding: 3px 8px;
+            border-radius: 4px;
+            font-size: 0.76rem;
+            font-weight: bold;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            user-select: none;
+            transition: opacity 0.15s;
+        }
+
+        .cond-pill:hover {
+            opacity: 0.8;
+        }
+
+        .cond-standard {
+            background: rgba(243, 156, 18, 0.16);
+            color: #ffd166;
+            border: 1px solid var(--warning-color);
+        }
+
+        .cond-severe {
+            background: rgba(231, 76, 60, 0.18);
+            color: #ff9c92;
+            border: 1px solid var(--danger-color);
+        }
+
+        .cond-conc {
+            background: rgba(52, 152, 219, 0.18);
+            color: #7cc4fa;
+            border: 1px solid var(--accent-color);
+        }
+
+        .cond-buff {
+            background: rgba(46, 204, 113, 0.16);
+            color: #7ef2ad;
+            border: 1px solid var(--success-color);
+        }
+
+        .cond-custom {
+            background: rgba(179, 136, 255, 0.16);
+            color: var(--purple-color);
+            border: 1px solid var(--purple-color);
+        }
+
+        .cond-toggle-btn {
+            background: #2e2e2e;
+            border: 1px dashed #555;
+            color: #bbb;
+            border-radius: 4px;
+            padding: 3px 8px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .cond-toggle-btn:hover, .cond-toggle-btn.open {
+            background: #383838;
+            color: #fff;
+            border-color: var(--accent-color);
+        }
+
+        .cond-drawer {
+            margin-top: 8px;
+            padding: 10px;
+            background: #1b1b1b;
+            border: 1px solid #3c3c3c;
+            border-radius: 6px;
+        }
+
+        .cond-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 8px;
+        }
+
+        .cond-choice {
+            background: #2b2b2b;
+            border: 1px solid #444;
+            color: #ccc;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .cond-choice:hover {
+            background: #3a3a3a;
+            color: #fff;
+        }
+
+        .cond-choice.active {
+            background: var(--warning-color);
+            color: #111;
+            border-color: var(--warning-color);
+        }
+
+        .cond-choice.active.is-conc {
+            background: var(--accent-color);
+            color: #fff;
+            border-color: var(--accent-color);
+        }
+
+        .cond-choice.active.is-severe {
+            background: var(--danger-color);
+            color: #fff;
+            border-color: var(--danger-color);
+        }
+
+        .custom-cond-row {
+            display: flex;
+            gap: 6px;
+        }
+
+        /* Action Log */
+        .log-list {
+            max-height: 175px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.78rem;
+        }
+
+        .log-item {
+            padding: 4px 7px;
+            background: #1a1a1a;
+            border-radius: 4px;
+            color: #bbb;
+            border-left: 3px solid #555;
+        }
+
+        .log-item.dmg { border-left-color: var(--danger-color); }
+        .log-item.heal { border-left-color: var(--success-color); }
+        .log-item.turn { border-left-color: var(--accent-color); color: #ddd; }
+        .log-item.cond { border-left-color: var(--warning-color); }
+
+        .empty-state {
+            background: #222;
+            border: 1px dashed var(--border-color);
+            border-radius: 8px;
+            padding: 30px 18px;
+            text-align: center;
+            color: #888;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>DM Combat Tracker</h1>
+    <div class="subtitle" id="headerSubtitle">Round 1 • 0 Combatants</div>
+
+    <div class="main-grid">
+        <!-- LEFT COLUMN: Turn Controls, Add Combatant, Party Roster, Presets & Log -->
+        <div>
+            <div class="section-title">Turn &amp; Round Controls</div>
+            <div class="result-box">
+                <div class="turn-header">
+                    <span class="round-badge" id="roundBadge">Round 1</span>
+                    <span class="active-turn-display" id="activeTurnDisplay">No active turn</span>
+                </div>
+                <div class="turn-controls">
+                    <button class="btn btn-muted" onclick="prevTurn()">◀ Prev</button>
+                    <button class="btn btn-success" onclick="nextTurn()">▶ Next Turn</button>
+                </div>
+                <div class="secondary-controls">
+                    <button class="btn btn-muted" onclick="rollAllMonsterInitiatives()">🎲 Roll Monster Init</button>
+                    <button class="btn btn-muted" onclick="newEncounterKeepParty()">🔄 New Fight (Keep Party)</button>
+                </div>
+            </div>
+
+            <div class="section-title">Add Combatant</div>
+            <div class="info-box">
+                <div class="preset-buttons" id="typeSelector">
+                    <button class="btn-preset active" data-type="monster" onclick="setAddType('monster')">Monster</button>
+                    <button class="btn-preset" data-type="player" onclick="setAddType('player')">Player</button>
+                    <button class="btn-preset" data-type="ally" onclick="setAddType('ally')">NPC</button>
+                </div>
+
+                <div class="form-grid">
+                    <div class="form-field full">
+                        <label for="addName">Name</label>
+                        <input type="text" id="addName" class="input-dark" placeholder="e.g. Goblin" onkeydown="if(event.key==='Enter') addCombatantFromForm()">
+                    </div>
+
+                    <div class="form-field" id="qtyField">
+                        <label for="addQty">Quantity</label>
+                        <input type="number" id="addQty" class="input-dark" value="1" min="1" max="20">
+                    </div>
+
+                    <div class="form-field" id="hpField">
+                        <label for="addMaxHp">Max HP</label>
+                        <input type="number" id="addMaxHp" class="input-dark" placeholder="e.g. 21" min="1" onkeydown="if(event.key==='Enter') addCombatantFromForm()">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="addAC">AC (optional)</label>
+                        <input type="number" id="addAC" class="input-dark" placeholder="e.g. 15" min="1" max="40" onkeydown="if(event.key==='Enter') addCombatantFromForm()">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="addInit">Initiative (blank = roll/later)</label>
+                        <input type="number" id="addInit" class="input-dark" placeholder="Auto / blank" onkeydown="if(event.key==='Enter') addCombatantFromForm()">
+                    </div>
+
+                    <div class="form-field">
+                        <label for="addInitMod">Init Mod (DEX)</label>
+                        <input type="number" id="addInitMod" class="input-dark" value="0" onkeydown="if(event.key==='Enter') addCombatantFromForm()">
+                    </div>
+                </div>
+
+                <div class="form-options">
+                    <label class="checkbox-label" id="groupInitWrap">
+                        <input type="checkbox" id="addGroupInit">
+                        Group Initiative (shared roll for same monster/NPC)
+                    </label>
+                    <label class="checkbox-label" id="saveRosterWrap" style="display:none;">
+                        <input type="checkbox" id="addSaveRoster" checked>
+                        Save to Reusable Party Roster
+                    </label>
+                </div>
+
+                <button class="btn btn-primary" style="width:100%;" onclick="addCombatantFromForm()">+ Add to Combat</button>
+            </div>
+
+            <div class="section-title">
+                <span>Party Roster (Reusable Players)</span>
+                <button class="btn btn-muted" style="padding: 2px 8px; font-size: 0.72rem;" onclick="addAllPartyToCombat()">+ Add Party</button>
+            </div>
+            <div class="loadouts-box">
+                <div class="loadout-chips" id="partyRosterChips"></div>
+            </div>
+
+            <div class="section-title">Encounter Presets (Monsters &amp; Allies)</div>
+            <div class="loadouts-box">
+                <div class="loadout-row">
+                    <input type="text" id="presetNameInput" class="input-dark" placeholder="Save current monsters as..." onkeydown="if(event.key==='Enter') saveEncounterPreset()">
+                    <button class="btn btn-primary" style="white-space:nowrap;" onclick="saveEncounterPreset()">Save</button>
+                </div>
+                <div class="loadout-chips" id="encounterPresetChips"></div>
+            </div>
+
+            <div class="section-title">
+                <span>Action Log</span>
+                <button class="btn btn-muted" id="undoHpBtn" style="padding: 2px 8px; font-size: 0.72rem;" onclick="undoLastHp()" disabled>↩ Undo HP</button>
+            </div>
+            <div class="info-box">
+                <div class="log-list" id="actionLog">
+                    <span class="empty-hint">No actions recorded yet.</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Initiative Order, Monster HP & Click-Toggle Conditions -->
+        <div>
+            <div class="section-title" style="margin-top:0;">
+                <span>Initiative Order</span>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <label class="checkbox-label" style="font-size:0.78rem;">
+                        <input type="checkbox" id="hideDefeatedToggle" onchange="toggleHideDefeated()">
+                        Hide Defeated
+                    </label>
+                    <button class="btn btn-muted" style="padding: 2px 8px; font-size: 0.72rem;" onclick="clearAllCombatants()">Clear All</button>
+                </div>
+            </div>
+
+            <div class="combatant-list" id="combatantList"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const STANDARD_CONDITIONS = [
+        'Blinded', 'Charmed', 'Deafened', 'Frightened', 'Grappled',
+        'Incapacitated', 'Invisible', 'Paralyzed', 'Petrified', 'Poisoned',
+        'Prone', 'Restrained', 'Stunned', 'Unconscious', 'Concentrating'
+    ];
+
+    const SEVERE_CONDITIONS = new Set(['Paralyzed', 'Petrified', 'Stunned', 'Unconscious', 'Incapacitated']);
+
+    const STORAGE_STATE_KEY = 'dnd_dm_combat_state_v1';
+    const STORAGE_PARTY_KEY = 'dnd_dm_party_roster_v1';
+    const STORAGE_PRESETS_KEY = 'dnd_dm_encounter_presets_v1';
+
+    let addType = 'monster';
+    let openConditionDrawers = new Set();
+    let hpUndoStack = [];
+
+    let state = loadJson(STORAGE_STATE_KEY, {
+        round: 1,
+        activeCombatantId: null,
+        hideDefeated: false,
+        combatants: [],
+        actionLog: []
+    });
+
+    let partyRoster = loadJson(STORAGE_PARTY_KEY, []);
+    let encounterPresets = loadJson(STORAGE_PRESETS_KEY, {});
+
+    function loadJson(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+            return fallback;
+        }
+    }
+
+    function saveState() {
+        localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+    }
+
+    function savePartyRoster() {
+        localStorage.setItem(STORAGE_PARTY_KEY, JSON.stringify(partyRoster));
+    }
+
+    function savePresetsStorage() {
+        localStorage.setItem(STORAGE_PRESETS_KEY, JSON.stringify(encounterPresets));
+    }
+
+    function escapeHtml(str) {
+        return String(str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    }
+
+    function makeId() {
+        return 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function rollD20(mod = 0) {
+        return Math.floor(Math.random() * 20) + 1 + (parseInt(mod, 10) || 0);
+    }
+
+    function addLog(message, kind = '') {
+        state.actionLog.unshift({ message, kind, ts: Date.now() });
+        if (state.actionLog.length > 25) {
+            state.actionLog.length = 25;
+        }
+    }
+
+    function setAddType(type) {
+        addType = type;
+        document.querySelectorAll('#typeSelector .btn-preset').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.type === type);
+        });
+
+        const isPlayer = type === 'player';
+        document.getElementById('qtyField').style.display = isPlayer ? 'none' : 'flex';
+        document.getElementById('hpField').style.display = isPlayer ? 'none' : 'flex';
+        document.getElementById('groupInitWrap').style.display = isPlayer ? 'none' : 'flex';
+        document.getElementById('saveRosterWrap').style.display = isPlayer ? 'flex' : 'none';
+
+        const nameInput = document.getElementById('addName');
+        const initInput = document.getElementById('addInit');
+        if (isPlayer) {
+            nameInput.placeholder = 'e.g. Vesper Dawnguard';
+            initInput.placeholder = 'Enter roll or blank';
+        } else if (type === 'ally') {
+            nameInput.placeholder = 'e.g. Town Guard';
+            initInput.placeholder = 'Auto-roll if blank';
+        } else {
+            nameInput.placeholder = 'e.g. Goblin';
+            initInput.placeholder = 'Auto-roll if blank';
+        }
+    }
+
+    function getBaseName(name) {
+        return String(name).replace(/\s+\d+$/, '').trim();
+    }
+
+    function getUniqueMonsterName(baseName, existingNamesSet) {
+        let index = 1;
+        while (existingNamesSet.has(`${baseName} ${index}`)) {
+            index++;
+        }
+        const candidate = `${baseName} ${index}`;
+        existingNamesSet.add(candidate);
+        return candidate;
+    }
+
+    function addCombatantFromForm() {
+        const nameRaw = document.getElementById('addName').value.trim();
+        if (!nameRaw) {
+            document.getElementById('addName').focus();
+            return;
+        }
+
+        const qty = addType === 'player' ? 1 : Math.max(1, Math.min(20, parseInt(document.getElementById('addQty').value, 10) || 1));
+        const maxHpRaw = parseInt(document.getElementById('addMaxHp').value, 10);
+        const maxHp = addType === 'player' ? null : (Number.isFinite(maxHpRaw) && maxHpRaw > 0 ? maxHpRaw : null);
+        const acRaw = parseInt(document.getElementById('addAC').value, 10);
+        const ac = Number.isFinite(acRaw) && acRaw > 0 ? acRaw : null;
+        const initRaw = document.getElementById('addInit').value.trim();
+        const hasExplicitInit = initRaw !== '' && Number.isFinite(Number(initRaw));
+        const initMod = parseInt(document.getElementById('addInitMod').value, 10) || 0;
+        const groupInit = document.getElementById('addGroupInit').checked;
+        const saveToRoster = document.getElementById('addSaveRoster').checked;
+
+        if (addType === 'player' && saveToRoster) {
+            const existingIdx = partyRoster.findIndex(p => p.name.toLowerCase() === nameRaw.toLowerCase());
+            const rosterEntry = {
+                id: existingIdx >= 0 ? partyRoster[existingIdx].id : makeId(),
+                name: nameRaw,
+                ac,
+                initMod
+            };
+            if (existingIdx >= 0) {
+                partyRoster[existingIdx] = rosterEntry;
+            } else {
+                partyRoster.push(rosterEntry);
+            }
+            savePartyRoster();
+        }
+
+        const existingNames = new Set(state.combatants.map(c => c.name));
+        const baseKeyName = getBaseName(nameRaw).toLowerCase();
+        const groupKey = (addType !== 'player' && groupInit) ? `${addType}:${baseKeyName}` : null;
+
+        let sharedInit = null;
+        if (addType !== 'player') {
+            if (hasExplicitInit) {
+                sharedInit = parseInt(initRaw, 10);
+            } else if (groupInit) {
+                const existingGroupMember = state.combatants.find(c =>
+                    c.type === addType &&
+                    c.init !== null && c.init !== undefined &&
+                    (c.groupKey === groupKey || getBaseName(c.name).toLowerCase() === baseKeyName)
+                );
+                sharedInit = existingGroupMember ? existingGroupMember.init : rollD20(initMod);
+            }
+        }
+
+        for (let i = 0; i < qty; i++) {
+            let finalName = nameRaw;
+            if (qty > 1 || (addType !== 'player' && existingNames.has(nameRaw))) {
+                finalName = getUniqueMonsterName(nameRaw, existingNames);
+            } else {
+                existingNames.add(finalName);
+            }
+
+            let initVal = null;
+            if (addType === 'player') {
+                initVal = hasExplicitInit ? parseInt(initRaw, 10) : null;
+            } else if (hasExplicitInit || groupInit) {
+                initVal = sharedInit;
+            } else {
+                initVal = rollD20(initMod);
+            }
+
+            state.combatants.push({
+                id: makeId(),
+                name: finalName,
+                type: addType,
+                init: initVal,
+                initMod,
+                groupKey,
+                ac,
+                maxHp,
+                hp: maxHp,
+                tempHp: 0,
+                conditions: [],
+                concCheckDc: null,
+                order: Date.now() + i
+            });
+        }
+
+        addLog(`Added ${qty > 1 ? qty + 'x ' : ''}${nameRaw}`, 'turn');
+
+        if (!state.activeCombatantId && state.combatants.length > 0) {
+            const sorted = getSortedCombatants();
+            state.activeCombatantId = sorted[0].id;
+        }
+
+        document.getElementById('addName').value = '';
+        document.getElementById('addQty').value = '1';
+        document.getElementById('addInit').value = '';
+        document.getElementById('addName').focus();
+
+        saveState();
+        render();
+    }
+
+    function getSortedCombatants() {
+        const typePriority = { player: 0, ally: 1, monster: 2 };
+        return [...state.combatants].sort((a, b) => {
+            const aHasInit = a.init !== null && a.init !== undefined && a.init !== '';
+            const bHasInit = b.init !== null && b.init !== undefined && b.init !== '';
+            if (aHasInit !== bHasInit) return aHasInit ? -1 : 1;
+            if (aHasInit && bHasInit && b.init !== a.init) return b.init - a.init;
+            if ((b.initMod || 0) !== (a.initMod || 0)) return (b.initMod || 0) - (a.initMod || 0);
+            if (typePriority[a.type] !== typePriority[b.type]) return typePriority[a.type] - typePriority[b.type];
+            return (a.order || 0) - (b.order || 0);
+        });
+    }
+
+    function isDefeated(c) {
+        return c.type !== 'player' && c.maxHp !== null && c.hp <= 0;
+    }
+
+    function getActiveEligibleOrder() {
+        const sorted = getSortedCombatants();
+        const living = sorted.filter(c => !isDefeated(c));
+        return living.length > 0 ? living : sorted;
+    }
+
+    function nextTurn() {
+        const order = getActiveEligibleOrder();
+        if (order.length === 0) return;
+
+        const currentIdx = order.findIndex(c => c.id === state.activeCombatantId);
+        if (currentIdx === -1) {
+            state.activeCombatantId = order[0].id;
+        } else if (currentIdx + 1 >= order.length) {
+            state.round += 1;
+            state.activeCombatantId = order[0].id;
+            addLog(`Round ${state.round} started`, 'turn');
+        } else {
+            state.activeCombatantId = order[currentIdx + 1].id;
+        }
+
+        const active = state.combatants.find(c => c.id === state.activeCombatantId);
+        if (active) active.concCheckDc = null;
+
+        saveState();
+        render();
+    }
+
+    function prevTurn() {
+        const order = getActiveEligibleOrder();
+        if (order.length === 0) return;
+
+        const currentIdx = order.findIndex(c => c.id === state.activeCombatantId);
+        if (currentIdx <= 0) {
+            if (state.round > 1) state.round -= 1;
+            state.activeCombatantId = order[order.length - 1].id;
+        } else {
+            state.activeCombatantId = order[currentIdx - 1].id;
+        }
+
+        saveState();
+        render();
+    }
+
+    function jumpTurn(id) {
+        state.activeCombatantId = id;
+        const target = state.combatants.find(c => c.id === id);
+        if (target) {
+            target.concCheckDc = null;
+            addLog(`Turn set to ${target.name}`, 'turn');
+        }
+        saveState();
+        render();
+    }
+
+    function rollAllMonsterInitiatives() {
+        const monsters = state.combatants.filter(c => c.type !== 'player');
+        if (monsters.length === 0) return;
+
+        const groupInitChecked = document.getElementById('addGroupInit').checked;
+        const groupRolls = {};
+
+        monsters.forEach(m => {
+            const gKey = m.groupKey || (groupInitChecked ? `${m.type}:${getBaseName(m.name).toLowerCase()}` : null);
+            if (gKey) {
+                if (!(gKey in groupRolls)) {
+                    groupRolls[gKey] = rollD20(m.initMod);
+                }
+                m.init = groupRolls[gKey];
+                if (groupInitChecked) m.groupKey = gKey;
+            } else {
+                m.init = rollD20(m.initMod);
+            }
+        });
+        const sorted = getActiveEligibleOrder();
+        if (sorted.length > 0) state.activeCombatantId = sorted[0].id;
+        addLog(`Rolled initiative for ${monsters.length} monster/NPC combatant(s)`, 'turn');
+        saveState();
+        render();
+    }
+
+    function updateInitiative(id, val) {
+        const c = state.combatants.find(item => item.id === id);
+        if (!c) return;
+        const trimmed = String(val).trim();
+        c.init = trimmed === '' ? null : parseInt(trimmed, 10);
+        if (c.init !== null && Number.isNaN(c.init)) c.init = null;
+
+        if (!state.activeCombatantId) {
+            const order = getActiveEligibleOrder();
+            if (order.length > 0) state.activeCombatantId = order[0].id;
+        }
+        saveState();
+        render();
+    }
+
+    function getAmountForCard(id) {
+        const input = document.getElementById(`hpAmt_${id}`);
+        if (!input) return null;
+        const val = parseInt(input.value, 10);
+        return Number.isFinite(val) && val > 0 ? val : null;
+    }
+
+    function clearAmountForCard(id) {
+        const input = document.getElementById(`hpAmt_${id}`);
+        if (input) input.value = '';
+    }
+
+    function pushHpUndo(c) {
+        hpUndoStack.push({
+            id: c.id,
+            name: c.name,
+            hp: c.hp,
+            tempHp: c.tempHp,
+            concCheckDc: c.concCheckDc
+        });
+        if (hpUndoStack.length > 20) hpUndoStack.shift();
+    }
+
+    function undoLastHp() {
+        const snap = hpUndoStack.pop();
+        if (!snap) return;
+        const c = state.combatants.find(item => item.id === snap.id);
+        if (c) {
+            c.hp = snap.hp;
+            c.tempHp = snap.tempHp;
+            c.concCheckDc = snap.concCheckDc;
+            addLog(`Undid HP change on ${c.name} (restored ${c.hp}/${c.maxHp} HP)`, 'turn');
+        }
+        saveState();
+        render();
+    }
+
+    function applyDamage(id, explicitAmount = null, isHalf = false) {
+        const c = state.combatants.find(item => item.id === id);
+        if (!c || c.maxHp === null) return;
+
+        let amt = explicitAmount !== null ? explicitAmount : getAmountForCard(id);
+        if (amt === null || amt <= 0) return;
+        if (isHalf) amt = Math.floor(amt / 2);
+        if (amt <= 0) {
+            clearAmountForCard(id);
+            return;
+        }
+
+        pushHpUndo(c);
+
+        let remaining = amt;
+        if (c.tempHp > 0) {
+            const absorbed = Math.min(c.tempHp, remaining);
+            c.tempHp -= absorbed;
+            remaining -= absorbed;
+        }
+        c.hp = Math.max(0, c.hp - remaining);
+
+        if (c.conditions.includes('Concentrating') && amt > 0) {
+            const dc = Math.max(10, Math.floor(amt / 2));
+            c.concCheckDc = c.hp === 0 ? null : dc;
+            if (c.hp === 0) {
+                c.conditions = c.conditions.filter(cond => cond !== 'Concentrating');
+                addLog(`${c.name} took ${amt} dmg → Defeated (Concentration dropped)`, 'dmg');
+            } else {
+                addLog(`${c.name} took ${amt} dmg (${c.hp}/${c.maxHp} HP) — Conc. Check DC ${dc}`, 'dmg');
+            }
+        } else {
+            addLog(`${c.name} took ${amt} dmg (${c.hp}/${c.maxHp} HP)`, 'dmg');
+        }
+
+        clearAmountForCard(id);
+        saveState();
+        render();
+    }
+
+    function applyHeal(id, explicitAmount = null) {
+        const c = state.combatants.find(item => item.id === id);
+        if (!c || c.maxHp === null) return;
+
+        const amt = explicitAmount !== null ? explicitAmount : getAmountForCard(id);
+        if (amt === null || amt <= 0) return;
+
+        pushHpUndo(c);
+        c.hp = Math.min(c.maxHp, c.hp + amt);
+        addLog(`${c.name} healed ${amt} HP (${c.hp}/${c.maxHp} HP)`, 'heal');
+
+        clearAmountForCard(id);
+        saveState();
+        render();
+    }
+
+    function applyTempHp(id) {
+        const c = state.combatants.find(item => item.id === id);
+        if (!c || c.maxHp === null) return;
+
+        const amt = getAmountForCard(id);
+        if (amt === null || amt <= 0) return;
+
+        pushHpUndo(c);
+        c.tempHp = Math.max(c.tempHp || 0, amt);
+        addLog(`${c.name} gained ${amt} Temp HP`, 'heal');
+
+        clearAmountForCard(id);
+        saveState();
+        render();
+    }
+
+    function toggleConditionDrawer(id) {
+        if (openConditionDrawers.has(id)) {
+            openConditionDrawers.delete(id);
+        } else {
+            openConditionDrawers.add(id);
+        }
+        renderCombatantList();
+    }
+
+    function toggleCondition(id, condName) {
+        const c = state.combatants.find(item => item.id === id);
+        if (!c) return;
+        const clean = condName.trim();
+        if (!clean) return;
+
+        const idx = c.conditions.indexOf(clean);
+        if (idx >= 0) {
+            c.conditions.splice(idx, 1);
+            if (clean === 'Concentrating') c.concCheckDc = null;
+            addLog(`${c.name}: -${clean}`, 'cond');
+        } else {
+            c.conditions.push(clean);
+            addLog(`${c.name}: +${clean}`, 'cond');
+        }
+
+        saveState();
+        render();
+    }
+
+    function addCustomCondition(id) {
+        const input = document.getElementById(`customCond_${id}`);
+        if (!input) return;
+        const val = input.value.trim();
+        if (!val) return;
+        const c = state.combatants.find(item => item.id === id);
+        if (!c) return;
+
+        if (!c.conditions.includes(val)) {
+            c.conditions.push(val);
+            addLog(`${c.name}: +${val}`, 'cond');
+        }
+        input.value = '';
+        saveState();
+        render();
+    }
+
+    function clearConditions(id) {
+        const c = state.combatants.find(item => item.id === id);
+        if (!c || c.conditions.length === 0) return;
+        c.conditions = [];
+        c.concCheckDc = null;
+        addLog(`${c.name}: cleared conditions`, 'cond');
+        saveState();
+        render();
+    }
+
+    function duplicateCombatant(id) {
+        const c = state.combatants.find(item => item.id === id);
+        if (!c) return;
+
+        const existingNames = new Set(state.combatants.map(item => item.name));
+        const baseName = getBaseName(c.name);
+        const newName = getUniqueMonsterName(baseName, existingNames);
+        const groupInitChecked = document.getElementById('addGroupInit').checked;
+        const gKey = c.groupKey || (groupInitChecked && c.type !== 'player' ? `${c.type}:${baseName.toLowerCase()}` : null);
+
+        let initVal = null;
+        if (c.type !== 'player') {
+            if (gKey && c.init !== null && c.init !== undefined) {
+                initVal = c.init;
+                if (!c.groupKey) c.groupKey = gKey;
+            } else {
+                initVal = rollD20(c.initMod);
+            }
+        }
+
+        state.combatants.push({
+            id: makeId(),
+            name: newName,
+            type: c.type,
+            init: initVal,
+            initMod: c.initMod,
+            groupKey: gKey,
+            ac: c.ac,
+            maxHp: c.maxHp,
+            hp: c.maxHp,
+            tempHp: 0,
+            conditions: [],
+            concCheckDc: null,
+            order: Date.now()
+        });
+
+        addLog(`Duplicated ${c.name} as ${newName}`, 'turn');
+        saveState();
+        render();
+    }
+
+    function removeCombatant(id) {
+        const idx = state.combatants.findIndex(c => c.id === id);
+        if (idx === -1) return;
+        const removed = state.combatants[idx];
+        state.combatants.splice(idx, 1);
+        openConditionDrawers.delete(id);
+
+        if (state.activeCombatantId === id) {
+            const order = getActiveEligibleOrder();
+            state.activeCombatantId = order.length > 0 ? order[0].id : null;
+        }
+        addLog(`Removed ${removed.name}`, 'turn');
+        saveState();
+        render();
+    }
+
+    function newEncounterKeepParty() {
+        const keptPlayers = state.combatants
+            .filter(c => c.type === 'player')
+            .map(p => ({
+                ...p,
+                init: null,
+                conditions: [],
+                concCheckDc: null
+            }));
+
+        state.combatants = keptPlayers;
+        state.round = 1;
+        state.activeCombatantId = keptPlayers.length > 0 ? keptPlayers[0].id : null;
+        openConditionDrawers.clear();
+        hpUndoStack = [];
+        addLog('Started new encounter (kept party, cleared monsters & conditions)', 'turn');
+        saveState();
+        render();
+    }
+
+    function clearAllCombatants() {
+        if (state.combatants.length === 0) return;
+        state.combatants = [];
+        state.round = 1;
+        state.activeCombatantId = null;
+        state.actionLog = [];
+        openConditionDrawers.clear();
+        hpUndoStack = [];
+        saveState();
+        render();
+    }
+
+    function toggleHideDefeated() {
+        state.hideDefeated = document.getElementById('hideDefeatedToggle').checked;
+        saveState();
+        renderCombatantList();
+    }
+
+    // Party Roster functions
+    function addRosterPlayerToCombat(rosterId) {
+        const p = partyRoster.find(item => item.id === rosterId);
+        if (!p) return;
+
+        const alreadyIn = state.combatants.some(
+            c => c.type === 'player' && c.name.toLowerCase() === p.name.toLowerCase()
+        );
+        if (alreadyIn) {
+            addLog(`${p.name} is already in combat`, 'turn');
+            saveState();
+            renderActionLog();
+            return;
+        }
+
+        state.combatants.push({
+            id: makeId(),
+            name: p.name,
+            type: 'player',
+            init: null,
+            initMod: p.initMod || 0,
+            ac: p.ac,
+            maxHp: null,
+            hp: null,
+            tempHp: 0,
+            conditions: [],
+            concCheckDc: null,
+            order: Date.now()
+        });
+
+        if (!state.activeCombatantId) {
+            const order = getActiveEligibleOrder();
+            if (order.length > 0) state.activeCombatantId = order[0].id;
+        }
+
+        addLog(`Added player ${p.name} from Party Roster`, 'turn');
+        saveState();
+        render();
+    }
+
+    function addAllPartyToCombat() {
+        if (partyRoster.length === 0) return;
+        let added = 0;
+        partyRoster.forEach((p, idx) => {
+            const alreadyIn = state.combatants.some(
+                c => c.type === 'player' && c.name.toLowerCase() === p.name.toLowerCase()
+            );
+            if (!alreadyIn) {
+                state.combatants.push({
+                    id: makeId(),
+                    name: p.name,
+                    type: 'player',
+                    init: null,
+                    initMod: p.initMod || 0,
+                    ac: p.ac,
+                    maxHp: null,
+                    hp: null,
+                    tempHp: 0,
+                    conditions: [],
+                    concCheckDc: null,
+                    order: Date.now() + idx
+                });
+                added++;
+            }
+        });
+
+        if (added > 0) {
+            if (!state.activeCombatantId) {
+                const order = getActiveEligibleOrder();
+                if (order.length > 0) state.activeCombatantId = order[0].id;
+            }
+            addLog(`Added ${added} player(s) from Party Roster`, 'turn');
+            saveState();
+            render();
+        }
+    }
+
+    function deleteRosterPlayer(rosterId, event) {
+        event.stopPropagation();
+        partyRoster = partyRoster.filter(p => p.id !== rosterId);
+        savePartyRoster();
+        renderPartyRoster();
+    }
+
+    // Encounter Presets (non-players)
+    function saveEncounterPreset() {
+        const input = document.getElementById('presetNameInput');
+        const name = input.value.trim();
+        if (!name) return;
+
+        const monsters = state.combatants.filter(c => c.type !== 'player');
+        if (monsters.length === 0) {
+            alert('Add at least one monster or ally before saving an encounter preset.');
+            return;
+        }
+
+        encounterPresets[name] = monsters.map(m => ({
+            name: m.name,
+            type: m.type,
+            initMod: m.initMod || 0,
+            groupKey: m.groupKey || null,
+            ac: m.ac,
+            maxHp: m.maxHp
+        }));
+
+        savePresetsStorage();
+        input.value = '';
+        renderEncounterPresets();
+    }
+
+    function loadEncounterPreset(name) {
+        const list = encounterPresets[name];
+        if (!list) return;
+
+        const existingNames = new Set(state.combatants.map(c => c.name));
+        const groupInitChecked = document.getElementById('addGroupInit').checked;
+        const groupRolls = {};
+
+        list.forEach((m, idx) => {
+            let finalName = m.name;
+            const base = getBaseName(finalName);
+            if (existingNames.has(finalName)) {
+                finalName = getUniqueMonsterName(base, existingNames);
+            } else {
+                existingNames.add(finalName);
+            }
+
+            const itemType = m.type || 'monster';
+            const gKey = m.groupKey || (groupInitChecked ? `${itemType}:${base.toLowerCase()}` : null);
+            let initVal;
+            if (gKey) {
+                if (!(gKey in groupRolls)) {
+                    const existingGroupMember = state.combatants.find(c =>
+                        c.type === itemType &&
+                        c.init !== null && c.init !== undefined &&
+                        (c.groupKey === gKey || getBaseName(c.name).toLowerCase() === base.toLowerCase())
+                    );
+                    groupRolls[gKey] = existingGroupMember ? existingGroupMember.init : rollD20(m.initMod);
+                }
+                initVal = groupRolls[gKey];
+            } else {
+                initVal = rollD20(m.initMod);
+            }
+
+            state.combatants.push({
+                id: makeId(),
+                name: finalName,
+                type: itemType,
+                init: initVal,
+                initMod: m.initMod || 0,
+                groupKey: gKey,
+                ac: m.ac || null,
+                maxHp: m.maxHp || null,
+                hp: m.maxHp || null,
+                tempHp: 0,
+                conditions: [],
+                concCheckDc: null,
+                order: Date.now() + idx
+            });
+        });
+
+        if (!state.activeCombatantId) {
+            const order = getActiveEligibleOrder();
+            if (order.length > 0) state.activeCombatantId = order[0].id;
+        }
+
+        addLog(`Loaded encounter preset "${name}" (${list.length} combatants)`, 'turn');
+        saveState();
+        render();
+    }
+
+    function deleteEncounterPreset(name, event) {
+        event.stopPropagation();
+        delete encounterPresets[name];
+        savePresetsStorage();
+        renderEncounterPresets();
+    }
+
+    // Condition styling helper
+    function getConditionClass(cond) {
+        if (cond === 'Concentrating') return 'cond-conc';
+        if (SEVERE_CONDITIONS.has(cond)) return 'cond-severe';
+        if (STANDARD_CONDITIONS.includes(cond)) return 'cond-standard';
+        const lower = cond.toLowerCase();
+        if (lower.includes('bless') || lower.includes('haste') || lower.includes('shield') || lower.includes('dodge') || lower.includes('insp')) {
+            return 'cond-buff';
+        }
+        return 'cond-custom';
+    }
+
+    // Render functions
+    function renderHeaderAndTurnBox() {
+        const total = state.combatants.length;
+        const aliveMonsters = state.combatants.filter(c => c.type === 'monster' && !isDefeated(c)).length;
+        const active = state.combatants.find(c => c.id === state.activeCombatantId);
+
+        document.getElementById('headerSubtitle').textContent =
+            `Round ${state.round} • ${total} Combatant${total === 1 ? '' : 's'} • ${aliveMonsters} Active Monster${aliveMonsters === 1 ? '' : 's'}`;
+
+        document.getElementById('roundBadge').textContent = `Round ${state.round}`;
+        document.getElementById('activeTurnDisplay').innerHTML = active
+            ? `Active: <strong>${escapeHtml(active.name)}</strong>`
+            : 'No active turn';
+
+        document.getElementById('hideDefeatedToggle').checked = !!state.hideDefeated;
+        document.getElementById('undoHpBtn').disabled = hpUndoStack.length === 0;
+    }
+
+    function renderPartyRoster() {
+        const container = document.getElementById('partyRosterChips');
+        if (partyRoster.length === 0) {
+            container.innerHTML = '<span class="empty-hint">Add a Player above with "Save to Reusable Party Roster" checked to reuse them every fight.</span>';
+            return;
+        }
+
+        container.innerHTML = partyRoster.map(p => {
+            const meta = p.ac ? `AC ${p.ac}` : (p.initMod ? `Init ${p.initMod >= 0 ? '+' : ''}${p.initMod}` : '');
+            return `<div class="loadout-chip party-chip" onclick="addRosterPlayerToCombat('${escapeHtml(p.id)}')" title="Click to add ${escapeHtml(p.name)} to combat">
+                <span>${escapeHtml(p.name)}${meta ? ` <span class="chip-meta">(${escapeHtml(meta)})</span>` : ''}</span>
+                <span class="del-chip" onclick="deleteRosterPlayer('${escapeHtml(p.id)}', event)" title="Remove from roster">✕</span>
+            </div>`;
+        }).join('');
+    }
+
+    function renderEncounterPresets() {
+        const container = document.getElementById('encounterPresetChips');
+        const keys = Object.keys(encounterPresets);
+        if (keys.length === 0) {
+            container.innerHTML = '<span class="empty-hint">No saved monster presets yet.</span>';
+            return;
+        }
+
+        container.innerHTML = keys.map(name => {
+            const count = encounterPresets[name].length;
+            return `<div class="loadout-chip" data-preset="${escapeHtml(name)}" onclick="loadEncounterPreset(this.dataset.preset)" title="Click to spawn this encounter">
+                <span>${escapeHtml(name)} <span class="chip-meta">(${count})</span></span>
+                <span class="del-chip" onclick="deleteEncounterPreset(this.parentElement.dataset.preset, event)" title="Delete preset">✕</span>
+            </div>`;
+        }).join('');
+    }
+
+    function renderActionLog() {
+        const container = document.getElementById('actionLog');
+        if (state.actionLog.length === 0) {
+            container.innerHTML = '<span class="empty-hint">No actions recorded yet.</span>';
+            return;
+        }
+
+        container.innerHTML = state.actionLog.map(item =>
+            `<div class="log-item ${escapeHtml(item.kind || '')}">${escapeHtml(item.message)}</div>`
+        ).join('');
+    }
+
+    function renderCombatantList() {
+        const container = document.getElementById('combatantList');
+        const sorted = getSortedCombatants();
+        const visible = state.hideDefeated ? sorted.filter(c => !isDefeated(c)) : sorted;
+
+        if (visible.length === 0) {
+            container.innerHTML = `<div class="empty-state">
+                ${sorted.length === 0
+                    ? 'No combatants in the encounter yet.<br>Add monsters on the left or click <strong>+ Add Party</strong>.'
+                    : 'All combatants are currently defeated and hidden.'}
+            </div>`;
+            return;
+        }
+
+        container.innerHTML = visible.map(c => {
+            const isActive = c.id === state.activeCombatantId;
+            const defeated = isDefeated(c);
+            const hasHp = c.type !== 'player' && c.maxHp !== null;
+            const pct = hasHp ? Math.max(0, Math.min(100, (c.hp / c.maxHp) * 100)) : 100;
+            const bloodied = hasHp && c.hp > 0 && c.hp <= Math.floor(c.maxHp / 2);
+
+            let cardClasses = ['combatant-card'];
+            if (isActive) cardClasses.push('active-turn');
+            if (defeated) cardClasses.push('defeated');
+            if (c.type === 'player') cardClasses.push('type-player');
+            else if (c.type === 'ally') cardClasses.push('type-ally');
+            else cardClasses.push('type-monster');
+
+            let barColor = 'var(--success-color)';
+            if (pct <= 25) barColor = 'var(--danger-color)';
+            else if (pct <= 50) barColor = 'var(--warning-color)';
+
+            const typeBadgeClass = c.type === 'player' ? 'badge-player' : (c.type === 'ally' ? 'badge-ally' : 'badge-monster');
+            const typeLabel = c.type === 'player' ? 'Player' : (c.type === 'ally' ? 'NPC' : 'Monster');
+
+            const drawerOpen = openConditionDrawers.has(c.id);
+
+            const hpHtml = hasHp ? `
+                <div class="hp-section">
+                    <div class="hp-row">
+                        <div class="hp-readout">
+                            <span>${c.hp} / ${c.maxHp} HP</span>
+                            ${c.tempHp > 0 ? `<span class="temp-hp-badge">+${c.tempHp} Temp</span>` : ''}
+                            ${bloodied ? `<span class="badge badge-bloodied">Bloodied</span>` : ''}
+                            ${defeated ? `<span class="badge badge-defeated">Defeated</span>` : ''}
+                        </div>
+                        <div style="display:flex; gap:4px;">
+                            <button class="hp-step" onclick="applyDamage('${c.id}', 1)">-1</button>
+                            <button class="hp-step" onclick="applyDamage('${c.id}', 5)">-5</button>
+                            <button class="hp-step" onclick="applyDamage('${c.id}', 10)">-10</button>
+                            <button class="hp-step" onclick="applyHeal('${c.id}', 5)">+5</button>
+                        </div>
+                    </div>
+                    <div class="hp-bar-track">
+                        <div class="hp-bar-fill" style="width:${pct}%; background:${barColor};"></div>
+                    </div>
+                    <div class="hp-controls">
+                        <input type="number" id="hpAmt_${c.id}" class="hp-amt-input" placeholder="Amt" min="1"
+                            onkeydown="if(event.key==='Enter') applyDamage('${c.id}')">
+                        <button class="hp-btn hp-btn-dmg" onclick="applyDamage('${c.id}')">Dmg</button>
+                        <button class="hp-btn hp-btn-half" onclick="applyDamage('${c.id}', null, true)" title="Half damage (rounded down)">½ Dmg</button>
+                        <button class="hp-btn hp-btn-heal" onclick="applyHeal('${c.id}')">Heal</button>
+                        <button class="hp-btn hp-btn-temp" onclick="applyTempHp('${c.id}')">+Temp</button>
+                    </div>
+                    ${c.concCheckDc ? `
+                        <div class="conc-alert">
+                            <span>⚡ Concentration Check Required: DC ${c.concCheckDc}</span>
+                            <button class="icon-btn" onclick="dismissConcAlert('${c.id}')">Done</button>
+                        </div>
+                    ` : ''}
+                </div>
+            ` : '';
+
+            const activeCondsHtml = c.conditions.map(cond => `
+                <span class="cond-pill ${getConditionClass(cond)}" data-cond="${escapeHtml(cond)}" onclick="toggleCondition('${c.id}', this.dataset.cond)" title="Click to turn off">
+                    ${escapeHtml(cond)} ✕
+                </span>
+            `).join('');
+
+            const drawerHtml = drawerOpen ? `
+                <div class="cond-drawer">
+                    <div class="cond-grid">
+                        ${STANDARD_CONDITIONS.map(cond => {
+                            const active = c.conditions.includes(cond);
+                            const extra = cond === 'Concentrating' ? 'is-conc' : (SEVERE_CONDITIONS.has(cond) ? 'is-severe' : '');
+                            return `<button class="cond-choice ${active ? 'active ' + extra : ''}"
+                                onclick="toggleCondition('${c.id}', '${cond}')">${cond}</button>`;
+                        }).join('')}
+                    </div>
+                    <div class="custom-cond-row">
+                        <input type="text" id="customCond_${c.id}" class="input-dark" placeholder="Custom effect (e.g. Hex, Bane, Bless)..."
+                            onkeydown="if(event.key==='Enter') addCustomCondition('${c.id}')">
+                        <button class="btn btn-primary" style="padding: 5px 10px; font-size:0.78rem;" onclick="addCustomCondition('${c.id}')">Add</button>
+                        ${c.conditions.length > 0 ? `<button class="btn btn-muted" onclick="clearConditions('${c.id}')">Clear</button>` : ''}
+                    </div>
+                </div>
+            ` : '';
+
+            return `
+                <div class="${cardClasses.join(' ')}">
+                    <div class="card-top">
+                        <div class="card-identity">
+                            <input type="number" class="init-input" value="${c.init !== null && c.init !== undefined ? c.init : ''}"
+                                placeholder="Init" title="Initiative roll" onchange="updateInitiative('${c.id}', this.value)">
+                            <span class="combatant-name">${escapeHtml(c.name)}</span>
+                            ${isActive ? `<span class="badge badge-turn">Active</span>` : ''}
+                            <span class="badge ${typeBadgeClass}">${typeLabel}</span>
+                            ${c.ac ? `<span class="badge badge-ac">AC ${c.ac}</span>` : ''}
+                        </div>
+                        <div class="card-actions">
+                            <button class="icon-btn" onclick="jumpTurn('${c.id}')" title="Set active turn here">🎯</button>
+                            ${c.type !== 'player' ? `<button class="icon-btn" onclick="duplicateCombatant('${c.id}')" title="Duplicate monster">📋</button>` : ''}
+                            <button class="icon-btn del" onclick="removeCombatant('${c.id}')" title="Remove from combat">✕</button>
+                        </div>
+                    </div>
+
+                    ${hpHtml}
+
+                    <div class="conditions-section">
+                        <div class="active-conditions">
+                            ${activeCondsHtml}
+                            <button class="cond-toggle-btn ${drawerOpen ? 'open' : ''}" onclick="toggleConditionDrawer('${c.id}')">
+                                ${drawerOpen ? '▲ Conditions' : '+ Conditions'}
+                            </button>
+                        </div>
+                        ${drawerHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function dismissConcAlert(id) {
+        const c = state.combatants.find(item => item.id === id);
+        if (!c) return;
+        c.concCheckDc = null;
+        saveState();
+        renderCombatantList();
+    }
+
+    function render() {
+        renderHeaderAndTurnBox();
+        renderPartyRoster();
+        renderEncounterPresets();
+        renderActionLog();
+        renderCombatantList();
+    }
+
+    // Initialize
+    setAddType('monster');
+    render();
+</script>
+
+</body>
+</html>
